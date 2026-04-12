@@ -53,6 +53,10 @@ def build_weekly_plan_message(target_datetime=None):
 
 # 4. صياغة الخبر عبر محرك Flash
 def rewrite_news_with_gemini(title, summary, link):
+    if not GEMINI_API_KEY:
+        print("⚠️ لم يتم ضبط GEMINI_API_KEY، سيتم تخطي إعادة الصياغة بالذكاء الاصطناعي.")
+        return None
+
     url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={GEMINI_API_KEY}"
     
     prompt = f"""
@@ -151,6 +155,7 @@ def main():
     # الأتمتة: تشغيل المحرك كل ساعتين ونصف (9000 ثانية) للحفاظ على تدفق ممتاز
     job_queue = updater.job_queue
     job_queue.run_repeating(fetch_and_post_news, interval=9000, first=10)
+    # التوقيت هنا حسب المنطقة الزمنية الافتراضية للبوت (UTC ما لم يتم ضبطها صراحة)
     job_queue.run_daily(post_daily_weekly_plan, time=time(hour=8, minute=0))
 
     print("🚀 محرك الذكاء الاصطناعي الشامل يعمل الآن... بانتظار إشارتك!")
