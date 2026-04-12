@@ -2,6 +2,7 @@ import os
 import random
 import requests
 import feedparser
+from datetime import datetime, time, timezone
 from dotenv import load_dotenv
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import Updater, CommandHandler, CallbackQueryHandler
@@ -10,7 +11,7 @@ from telegram.ext import Updater, CommandHandler, CallbackQueryHandler
 load_dotenv()
 TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
 CHANNEL_ID = os.getenv("CHANNEL_ID")
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY").strip()
+GEMINI_API_KEY = (os.getenv("GEMINI_API_KEY") or "").strip()
 
 # 2. نظام الذاكرة لعدم تكرار الأخبار (Anti-Spam)
 MEMORY_FILE = "posted_news.txt"
@@ -35,8 +36,27 @@ RSS_FEEDS = [
     "https://www.zdnet.com/topic/artificial-intelligence/rss.xml" # تحديثات تقنية و AI (ZDNet)
 ]
 
+WEEKLY_PLAN = {
+    0: ("الاثنين", "تحديد أهداف الأسبوع وترتيب الأولويات."),
+    1: ("الثلاثاء", "جمع المصادر وتحليل البيانات المفتوحة (OSINT)."),
+    2: ("الأربعاء", "تنفيذ التحقق المتقاطع وتنظيف النتائج."),
+    3: ("الخميس", "إعداد ملخصات واضحة وقابلة للنشر."),
+    4: ("الجمعة", "مراجعة الإنجاز الأسبوعي وتحديث خطة التحسين."),
+    5: ("السبت", "تعلّم أداة جديدة وتوسيع مصادر المتابعة."),
+    6: ("الأحد", "تجهيز خطة الأسبوع القادم وجدولة المهام."),
+}
+
+def build_weekly_plan_message(target_datetime=None):
+    target_datetime = target_datetime or datetime.utcnow()
+    day_name, day_plan = WEEKLY_PLAN[target_datetime.weekday()]
+    return f"📅 خطة اليوم ({day_name}):\n{day_plan}"
+
 # 4. صياغة الخبر عبر محرك Flash
 def rewrite_news_with_gemini(title, summary, link):
+    if not GEMINI_API_KEY:
+        print("⚠️ لم يتم ضبط GEMINI_API_KEY، سيتم تخطي إعادة الصياغة بالذكاء الاصطناعي.")
+        return None
+
     url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={GEMINI_API_KEY}"
     
     prompt = f"""
@@ -97,6 +117,13 @@ def fetch_and_post_news(context):
     if not news_found:
         print("⏸️ الرادار لم يرصد أي أخبار جديدة في جميع المصادر. سأنتظر الدورة القادمة.")
 
+def post_daily_weekly_plan(context):
+    try:
+        context.bot.send_message(chat_id=CHANNEL_ID, text=build_weekly_plan_message())
+        print("✅ تم إرسال خطة اليوم الأسبوعية للقناة.")
+    except Exception as e:
+        print(f"❌ خطأ في إرسال خطة اليوم الأسبوعية: {e}")
+
 # 6. واجهة التحكم (C2)
 def start(update, context):
     keyboard = [
@@ -128,6 +155,7 @@ def main():
     # الأتمتة: تشغيل المحرك كل ساعتين ونصف (9000 ثانية) للحفاظ على تدفق ممتاز
     job_queue = updater.job_queue
     job_queue.run_repeating(fetch_and_post_news, interval=9000, first=10)
+    job_queue.run_daily(post_daily_weekly_plan, time=time(hour=8, minute=0, tzinfo=timezone.utc))
 
     print("🚀 محرك الذكاء الاصطناعي الشامل يعمل الآن... بانتظار إشارتك!")
     updater.start_polling()
