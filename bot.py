@@ -2,7 +2,7 @@ import os
 import random
 import requests
 import feedparser
-from datetime import datetime, time
+from datetime import datetime, time, timezone
 from dotenv import load_dotenv
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import Updater, CommandHandler, CallbackQueryHandler
@@ -155,8 +155,7 @@ def main():
     # الأتمتة: تشغيل المحرك كل ساعتين ونصف (9000 ثانية) للحفاظ على تدفق ممتاز
     job_queue = updater.job_queue
     job_queue.run_repeating(fetch_and_post_news, interval=9000, first=10)
-    # التوقيت هنا حسب المنطقة الزمنية الافتراضية للبوت (UTC ما لم يتم ضبطها صراحة)
-    job_queue.run_daily(post_daily_weekly_plan, time=time(hour=8, minute=0))
+    job_queue.run_daily(post_daily_weekly_plan, time=time(hour=8, minute=0, tzinfo=timezone.utc))
 
     print("🚀 محرك الذكاء الاصطناعي الشامل يعمل الآن... بانتظار إشارتك!")
     updater.start_polling()
